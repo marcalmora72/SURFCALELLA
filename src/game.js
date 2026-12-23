@@ -40,7 +40,6 @@ canvas.addEventListener('pointerdown', e => {
 canvas.addEventListener('pointermove', e => {
   if (e.pointerId !== stick.id) return; const R = 52;
   let dx = e.clientX - stick.x0, dy = e.clientY - stick.y0;
-  // Si el dit s'allunya, el centre el segueix: així girar a l'altra banda és immediat.
   if (Math.abs(dx) > R) { stick.x0 += dx - Math.sign(dx) * R; dx = Math.sign(dx) * R; }
   if (Math.abs(dy) > R) { stick.y0 += dy - Math.sign(dy) * R; dy = Math.sign(dy) * R; }
   stick.x = dx / R; stick.y = dy / R;
@@ -88,7 +87,6 @@ function spawnRow() {
     G.nextRow += 62; return;
   }
   const free = LANES.map((_, i) => i).filter(i => i !== G.safe), n = 1 + (Math.random() < 0.45 + hard * 0.5 ? 1 : 0) + (Math.random() < hard * 0.8 ? 1 : 0) + (d > 400 && Math.random() < 0.3 ? 1 : 0);
-  // Sovint un obstacle queda al costat del carril lliure: convida a fregar-lo.
   for (let i = 0; i < n; i++) {
     let k = Math.floor(Math.random() * free.length);
     if (i === 0 && Math.random() < 0.6) { const j = free.indexOf(G.safe + pick([-1, 1])); if (j >= 0) k = j; }
@@ -100,7 +98,7 @@ function spawnRow() {
 }
 
 function newGame() {
-  clearProps(); resetPlayer(); wake.reset(); coast.reset(); combo.clear(); clearInput();
+  clearProps(); resetPlayer(); wake.reset(); coast.reset(); combo.clear(); clearInput(); dressUp();
   Object.assign(G, { state: 'play', score: 0, dist: 0, lives: TUNING.lives, energy: boardOf(save.board).energy ?? TUNING.energyStart, shells: 0, nextRow: 135, row: 0, safe: 3, zone: -1, run: 0, tricks: 0, over: 0, shellRun: 0, flash: 3, hintAt: 0 });
   sound.start(); ui.show('play'); canvas.focus();
 }
@@ -123,7 +121,6 @@ function stepPlayer(dt) {
   let ix = input.x, iy = input.y;
   if (!playing) { ix = Math.sin(G.t * 0.55) * 0.35 - P.x * 0.05; iy = 0; }
   if (P.fall > 0) { ix = iy = 0; }
-  // Velocitat
   const boosting = playing && input.boost && G.energy > 0 && P.fall <= 0;
   if (boosting && !P.boosting) sound.boost(); P.boosting = boosting;
   if (boosting) G.energy = Math.max(0, G.energy - T.boostDrain * dt);
@@ -135,7 +132,6 @@ function stepPlayer(dt) {
   else P.vx *= 1 - dt * 0.5;
   P.x += P.vx * dt; if (Math.abs(P.x) > T.halfWidth) { P.x = Math.sign(P.x) * T.halfWidth; P.vx = 0; }
   P.z -= P.speed * dt; if (playing) G.dist = -P.z;
-  // Superfície i velocitat vertical que dona l'onada
   const surf = swell(P.x, P.z); const sv = P.lastSurf === null ? 0 : (surf - P.lastSurf) / dt, acc = (sv - P.surfV) / dt; P.lastSurf = surf;
   P.coyote -= dt;
   if (!P.air) {
@@ -245,7 +241,6 @@ function draw(dt) {
   applyZone(dt); env.uTime.value = sea.time; env.uAmp.value = sea.amp;
   const playing = G.state !== 'menu', cell = ocean.userData.cell;
   ocean.position.z = Math.round(P.z / cell) * cell;
-  // Surfista
   const r = surfer.root, e = 0.8, sx = (swell(P.x + e, P.z) - swell(P.x - e, P.z)) / (2 * e), sz = (swell(P.x, P.z + e) - swell(P.x, P.z - e)) / (2 * e);
   const f = Math.min(1, dt * 11);
   P.pitch += ((P.air ? clamp(P.vy * 0.025, -0.3, 0.35) : -Math.atan(sz)) - P.pitch) * f;
@@ -264,23 +259,21 @@ function draw(dt) {
   }
   if (P.trick && P.air && (Math.abs(P.spin) > 1 || Math.abs(P.flip) > 1) && Math.random() < 0.6) spray.emit(P.x, P.y + 1, P.z, rnd(-1, 1), rnd(-1, 1), -P.speed * 0.8, 0.16, 0.4, '#ffd24a');
   spray.update(dt);
-  // Obstacles
   for (const o of props) {
     const s = o.spec, m = o.m, y = s.still ? sea.amp * 0.18 - 0.3 : swell(o.x, o.z);
-    m.visible = o.z - P.z < 4.5; // darrere el surfista taparia la càmera
+    m.visible = o.z - P.z < 4.5;
     m.position.set(o.x, y + o.lift, o.z); m.rotation.y = s.spin ? G.t * s.spin : o.lift ? G.t * 3 : o.turn;
     if (!s.still && !o.lift) { m.rotation.x = -Math.atan((swell(o.x, o.z + 1.5) - swell(o.x, o.z - 1.5)) / 3) * (s.spin ? 0 : 0.8); m.rotation.z = Math.sin(G.t * 1.6 + o.ph) * (s.spin ? 0.05 : 0.07); }
     if (o.type === 'jelly') m.scale.y = 1 + Math.sin(G.t * 3 + o.ph) * 0.18;
   }
   coast.update(P.z, glowNow, G.t); gulls(P.z, G.t);
-  // Càmera
   P.shake = Math.max(0, (P.shake || 0) - dt); const sh = calm ? 0 : P.shake * 0.9, portrait = H > W;
   let tx, ty, tz, lx, ly, lz, fov, ox = 0, oy = 0;
   if (playing) {
     tx = P.x * 0.86; ty = Math.max(P.y * 0.72 + 4.6, swell(P.x * 0.86, P.z + 9.5) + 2.6); tz = 9.6; lx = P.x * 0.93; ly = P.y * 0.6 + 1.2; lz = -13;
     const hf = 0.9; fov = portrait ? clamp(2 * Math.atan(Math.tan(hf / 2) / camera.aspect) * 57.3, 62, 80) : 60; if (!calm) fov += clamp((P.speed - 28) * 0.5, 0, 13);
   } else {
-    const a = Math.sin(G.t * 0.17) * 0.16 + 0.72; tx = P.x + Math.sin(a) * 6.4; tz = Math.cos(a) * 6.4; ty = P.y * 0.5 + 2.5; lx = P.x; ly = P.y * 0.8 + 1.15; lz = 0; fov = portrait ? 58 : 46;
+    const a = Math.sin(G.t * 0.17) * 0.16 + 0.72; tx = P.x + Math.sin(a) * 6.4; tz = P.cos(a) * 6.4; ty = P.y * 0.5 + 2.5; lx = P.x; ly = P.y * 0.8 + 1.15; lz = 0; fov = portrait ? 58 : 46;
     ox = portrait ? 0 : -0.2; oy = portrait ? (document.body.dataset.screen === 'shop' ? 0.27 : 0.2) : 0; if (portrait && oy > 0.2) fov = 70;
   }
   const cf = cam.snap ? 1 : Math.min(1, dt * 7); cam.snap = false;
@@ -293,14 +286,12 @@ function draw(dt) {
   sound.update(G.state === 'play', P.speed, P.air, rainNow, crestness(P.x, P.z)); ui.hud();
 }
 
-// Pas fix de 1/120 s perquè la física sigui igual a tots els dispositius.
 let last = 0, acc = 0, slow = 0; const DT = 1 / 120;
 function frame(now) {
   if (!G.manual) requestAnimationFrame(frame);
   const raw = Math.min(0.1, (now - last) / 1000 || 0); last = now;
   if (G.state !== 'pause') { acc += raw; while (acc >= DT) { step(DT); acc -= DT; } }
   draw(G.state === 'pause' ? 0 : raw);
-  // Si l'aparell va just, baixa la resolució abans que els fotogrames.
   slow = raw > 0.024 ? slow + 1 : Math.max(0, slow - 0.5);
   if (slow > 70 && pixelRatio > 0.7) { pixelRatio = Math.max(0.7, pixelRatio * 0.78); slow = 0; resize(); }
 }
