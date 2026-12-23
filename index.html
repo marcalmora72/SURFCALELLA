@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<title>Garbinada</title>
+<meta name="claude:search" content="Garbinada és un joc de surf en 3D per al navegador, en català. Surfeges onades low poly de la costa mediterrània, saltes, fas girs, mortals i combos, i esquives barques, roques i meduses en tres zones: cala, tempesta i nit. Amb les petxines desbloqueges surfistes i taulers. Surf game, endless runner, arcade 3D.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<style>
+@font-face{font-family:Shrikhand;src:url(fonts/shrikhand.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Outfit;font-weight:100 900;src:url(fonts/outfit.woff2) format("woff2");font-display:swap}
+:root{color-scheme:light;--ink:#0b3346;--paper:#fff8ea;--coral:#f0432f;--sun:#ffc93c;--sea:#0a6f93;--soft:#f3e6c8;--safe:max(16px,env(safe-area-inset-left))}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;background:#12a3b4;overscroll-behavior:none}
+body{font:16px/1.5 Outfit,system-ui,sans-serif;color:var(--ink);-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+h1,h2{font-family:Shrikhand,Georgia,serif;font-weight:400;line-height:1.05;margin:0;text-wrap:balance}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;min-height:44px;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+.btn{padding:12px 24px;border-radius:14px;background:var(--paper);font-weight:600}.btn:hover{background:#fff}
+.btn.main{background:var(--coral);color:#fff;font-weight:800;font-size:20px;padding:15px 36px;box-shadow:0 5px 0 #a82617}.btn.main:hover{background:#ff543f}.btn.main:active{translate:0 4px;box-shadow:0 1px 0 #a82617}
+#view{position:fixed;inset:0;width:100%;height:100%;touch-action:none;outline:0;display:block}
+.screen{position:fixed;inset:0;display:flex;padding:max(20px,env(safe-area-inset-top)) var(--safe) max(20px,env(safe-area-inset-bottom))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="Joc de surf en 3D"></canvas>
+<p id="loading" style="position:fixed;inset:auto 0 45%;text-align:center;color:#fff;font-weight:600">Preparant les onades…</p>
+
+<style>
+#menu{align-items:center;background:linear-gradient(90deg,rgba(5,62,88,.72),rgba(5,62,88,.42) 34%,transparent 62%);padding-inline:clamp(20px,7vw,110px);color:#fff}
+#menu .in{max-width:470px}#menu h1{font-size:clamp(54px,8.500vw,104px)}#menu p{font-size:18px;margin:14px 0 26px;max-width:23em}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}#menu .btn:not(.main){color:var(--ink)}
+.meta{display:flex;gap:18px;margin-top:22px;font-weight:600;flex-wrap:wrap}
+.shell::before{content:"";display:inline-block;width:17px;height:15px;margin-right:7px;vertical-align:-1px;background:var(--sun);clip-path:polygon(50% 100%,34% 88%,0 42%,12% 14%,32% 2%,50% 0,68% 2%,88% 14%,100% 42%,66% 88%)}
+@media(orientation:portrait){#menu{align-items:flex-end;background:linear-gradient(0deg,rgba(5,62,88,.88),rgba(5,62,88,.55) 38%,transparent 62%)}#menu p{margin:10px 0 18px;font-size:16px}.meta{margin-top:14px}}
+@media(max-height:460px){#menu h1{font-size:50px}#menu p{margin:6px 0 12px;font-size:15px}.meta{margin-top:10px}}
+</style>
+<section id="menu" class="screen" hidden><div class="in">
+  <h1>Garbinada</h1>
+  <p>El vent de garbí ha aixecat la mar. Puja a la taula, salta les onades i no et mengis cap roca.</p>
+  <div class="row"><button id="play" class="btn main">Surfeja</button><button id="openShop" class="btn">Surfistes i taules</button><button id="openHelp" class="btn">Com s’hi juga</button></div>
+  <div class="meta"><span class="shell"><span id="menuShells">0</span> petxines</span><span id="best"></span></div>
+</div></section>
+
+<style>
+.panel{background:var(--paper);border-radius:22px;padding:22px;width:min(460px,100%);max-height:100%;overflow:auto;margin-block:auto}
+.panel h2{font-size:32px}.head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}.head .shell{font-weight:800;white-space:nowrap}
+#shop,#help{padding-inline:clamp(12px,5vw,80px)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--soft);border-radius:14px;padding:5px;margin-bottom:12px}
+.tabs button{border-radius:10px;font-weight:600}.tabs button[aria-pressed=true]{background:var(--sea);color:#fff}
+.item{display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;text-align:left;padding:9px 12px 9px 9px;border-radius:14px;margin-bottom:6px}
+.item:hover{background:#fbeed2}.item[aria-pressed=true]{background:var(--soft)}
+.item svg{width:58px;height:58px;border-radius:12px;background:#9fdde0}.txt strong{display:block;font-size:18px;line-height:1.2}.txt small{font-size:14px;line-height:1.3;display:block}
+.stats{display:flex;gap:10px;margin-top:5px}.stat{font-size:13px;flex:1}.stat i{display:block;height:5px;border-radius:3px;background:#dccda6}.stat b{display:block;height:100%;border-radius:3px;background:var(--sea)}
+.end{text-align:right;font-size:14px}.end em{display:block;font-style:normal;margin-bottom:3px}
+.state{display:inline-block;font-weight:600;padding:6px 12px;border-radius:9px}.state.use{background:var(--sea);color:#fff}.state.buy{background:var(--coral);color:#fff;font-weight:800;padding:9px 14px}.state.no{padding-inline:0;color:#6b6350}
+@media(orientation:portrait){#shop{align-items:flex-end;padding-inline:10px}#shop .panel{margin-block:0;max-height:58%;width:100%}}
+#help dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 16px;margin:0 0 18px}#help dt{font-weight:800}#help dd{margin:0}
+.onTouch{display:none}.touch .onTouch{display:grid!important}.touch .onKeys{display:none!important}
+</style>
+<section id="shop" class="screen" hidden><div class="panel">
+  <div class="head"><h2>El cobert</h2><span class="shell"><span id="shopShells">0</span></span></div>
+  <div class="tabs"><button id="tab-surfers">Surfistes</button><button id="tab-boards">Taules</button></div>
+  <div id="items"></div>
+  <button id="closeShop" class="btn main" style="width:100%;margin:8px 0 5px">Fet</button>
+</div></section>
+
+<section id="help" class="screen" hidden><div class="panel">
+  <div class="head"><h2>Com s’hi juga</h2></div>
+  <dl class="onKeys"><dt>← →</dt><dd>Gira. A l’aire, fes girs de 180, 360…</dd><dt>↑ ↓</dt><dd>Accelera o frena. A l’aire, mortal endavant o enrere</dd><dt>Espai</dt><dd>Salta. Mantén-lo a l’aire per agafar la taula</dd><dt>Maj</dt><dd>Impuls, si tens energia</dd><dt>P · M</dt><dd>Pausa · So</dd></dl>
+  <dl class="onTouch"><dt>Dit</dt><dd>Arrossega per girar. A l’aire: costats per fer girs, amunt o avall per fer mortals</dd><dt>Salt</dt><dd>Toca per saltar. Mantén-lo a l’aire per agafar la taula</dd><dt>Impuls</dt><dd>Mantén-lo premut si tens energia</dd></dl>
+  <p>Salta a dalt de tot de l’onada per volar més. Deixa anar la direcció abans de tocar l’aigua: la taula es redreça sola.</p>
+  <p>Encadena trucs, fregades i salts per sobre d’obstacles. El combo multiplica els punts, i es perd si caus.</p>
+  <button id="closeHelp" class="btn main">Entesos</button>
+</div></section>
+
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;color:#fff;text-shadow:0 2px 0 rgba(4,40,58,.55),0 0 12px rgba(4,40,58,.35);padding:max(14px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) 0 max(18px,env(safe-area-inset-left))}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+#score{font:400 clamp(30px,5vw,44px)/1 Shrikhand,Georgia,serif;font-variant-numeric:tabular-nums}.sub{display:flex;gap:14px;font-weight:600;margin-top:6px;font-variant-numeric:tabular-nums}
+.right{display:flex;gap:10px;align-items:flex-start}.bars{width:clamp(110px,18vw,190px)}
+#lives{display:flex;gap:5px;justify-content:flex-end}#lives svg{width:27px;display:block;fill:var(--coral);stroke:#fff;stroke-width:2}#lives .off svg{fill:rgba(4,40,58,.5);stroke:rgba(255,255,255,.55)}
+.bar{height:11px;border-radius:6px;background:rgba(4,40,58,.5);overflow:hidden;margin-top:8px;border:2px solid #fff}.bar i{display:block;height:100%;background:var(--sun);transform-origin:0 0}
+.ico{pointer-events:auto;width:44px;height:44px;border-radius:12px;background:rgba(4,40,58,.55);display:grid;place-items:center}.ico svg{width:22px;fill:none;stroke:#fff;stroke-width:2.400;stroke-linecap:round;stroke-linejoin:round}.mute[aria-pressed=true] .w,.mute[aria-pressed=false] .x{display:none}
+#mid{position:absolute;left:0;right:0;top:max(92px,14vh);display:grid;justify-items:center;text-align:center;padding-inline:16px}
+#combo{font-weight:800;font-size:26px;line-height:1.1}#comboMult{font:400 38px/1 Shrikhand,Georgia,serif;color:var(--sun);margin-left:8px}#combo .bar{height:7px;width:150px;margin:6px auto 0;border:0}
+#pops{min-height:0;font-weight:600;font-size:18px;margin-top:8px}#pops div{animation:pop 1.500s both}#pops .big{font-weight:800;font-size:23px;color:var(--sun)}
+@keyframes pop{0%{opacity:0;transform:translateY(12px) scale(.8)}12%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0;transform:translateY(-10px)}}
+#bank{position:absolute;top:-6px;font:400 46px/1 Shrikhand,Georgia,serif;color:var(--sun)}#bank.go{animation:bank 1.300s both}@keyframes bank{0%{opacity:0;transform:scale(.5)}20%{opacity:1;transform:scale(1.150)}65%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-46px)}}
+#zone{position:absolute;inset:30% 0 auto;text-align:center;padding-inline:20px;animation:zone 2.900s both}#zone h2{font-size:clamp(38px,8vw,68px)}#zone p{margin:6px 0 0;font-size:18px;font-weight:600}@keyframes zone{0%{opacity:0;transform:translateX(60px)}12%{opacity:1;transform:none}82%{opacity:1}100%{opacity:0;transform:translateX(-60px)}}
+#hint{position:absolute;inset:auto 0 max(22px,env(safe-area-inset-bottom));margin:auto;width:fit-content;max-width:min(88%,34em);background:rgba(4,40,58,.8);padding:9px 18px;border-radius:12px;font-weight:600;text-align:center;text-shadow:none}
+.touch #hint{bottom:max(140px,calc(env(safe-area-inset-bottom) + 136px))}@media(max-height:460px){.touch #hint{bottom:14px;max-width:46%}#zone{top:26%}#mid{top:58px}}
+#hurt{position:fixed;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 0 100vmax rgba(240,67,47,.4)}#hurt.go{animation:hurt .6s}@keyframes hurt{0%{opacity:1}100%{opacity:0}}
+#pads{display:none}.touch #pads{display:flex;position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom));gap:12px;align-items:flex-end}
+#pads button{border-radius:50%;width:78px;height:78px;background:rgba(255,248,234,.88);font-weight:800;touch-action:none}#pads #bJump{width:104px;height:104px;background:var(--coral);color:#fff;font-size:20px}#pads .on{transform:scale(.92)}#pads .empty{opacity:.5}
+.dim{background:rgba(5,50,72,.55);justify-content:center}.dim .panel{text-align:center;width:min(430px,100%)}.dim h2{font-size:38px;margin-bottom:14px}.dim .btn:not(.main){background:var(--soft)}.dim .row{justify-content:center}
+#oScore{font:400 60px/1 Shrikhand,Georgia,serif;color:var(--coral)}.three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px 0}.three b{display:block;font-size:23px}.three span{font-size:14px}
+</style>
+<div id="hud" hidden>
+  <div class="top"><div><div id="score">0</div><div class="sub"><span id="dist">0 m</span><span class="shell"><span id="shells">0</span></span></div></div>
+    <div class="right"><div class="bars"><div id="lives" role="img"></div><div class="bar" role="img" aria-label="Energia"><i id="energy"></i></div></div>
+      <button id="pauseBtn" class="ico" aria-label="Pausa"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div></div>
+  <div id="mid"><div id="combo" hidden><span id="comboPts"></span><span id="comboMult"></span><div class="bar"><i id="comboBar"></i></div></div><div id="bank" hidden></div><div id="pops"></div></div>
+  <div id="zone" hidden><h2 id="zoneName"></h2><p id="zoneNote"></p></div>
+  <div id="hint" hidden></div>
+</div>
+<div id="hurt"></div>
+<div id="pads" hidden><button id="bBoost">Impuls</button><button id="bJump">Salt</button></div>
+
+<section id="pause" class="screen dim" hidden><div class="panel"><h2>Pausa</h2><div class="row"><button id="resume" class="btn main">Continua</button><button id="quit" class="btn">Surt</button>
+  <button class="mute btn" aria-pressed="false" style="display:flex;padding-inline:14px"><svg viewBox="0 0 24 24" width="22" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9Z"/><path class="w" d="M17 9q2 3 0 6M20 6q4 6 0 12"/><path class="x" d="m17 9 5 6m0-6-5 6"/></svg></button></div></div></section>
+<section id="over" class="screen dim" hidden><div class="panel"><h2 id="overTitle"></h2><div id="oScore"></div><div id="oBest"></div>
+  <div class="three"><span><b id="oDist"></b>distància</span><span><b id="oTricks"></b>trucs</span><span><b id="oShells"></b>petxines</span></div><p id="oNext"></p>
+  <div class="row"><button id="again" class="btn main">Torna-hi</button><button id="overShop" class="btn">Surfistes i taules</button><button id="overMenu" class="btn">Inici</button></div></div></section>
+
+<script>
+addEventListener('error',function(){var l=document.getElementById('loading');if(l)l.textContent='El joc no ha pogut arrencar. Cal un navegador amb WebGL activat.'});
+</script>
+<script src="three.min.js"></script>
+<script src="src/config.js"></script>
+<script src="src/rules.js"></script>
+<script src="src/ocean.js"></script>
+<script src="src/models.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/game.js"></script>
+<script src="src/ui.js"></script>
+</body>
+</html>
